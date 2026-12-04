@@ -42,7 +42,9 @@ wait_before_retry = 2 #s
 reconnect_tries = 5
 wait_camera_rebooted = 180 #s
 
-twilight_depression = Depression.NAUTICAL.value # sun ~12 deg below the horizon
+# Switch from day to night and vice-versa when the sun go below or above
+# ~9 deg below the horizon
+twilight_depression = (Depression.CIVIL.value + Depression.NAUTICAL.value) / 2
 
 # Theta cameras' names and credentials file
 #
