@@ -21,6 +21,10 @@ else
   fi
 fi
 
+# Normalize the destination directory and isolate its basename
+DST=$(realpath ${DST})
+DST_BASENAME=$(basename ${DST})
+
 # Determine the source video's nominal framerate
 FPS_FRACTIONAL=$(ffprobe -v error -select_streams v:0 -show_entries stream=r_frame_rate -of default=noprint_wrappers=1:nokey=1 ${SRC})
 FPS=$(awk -v v=${FPS_FRACTIONAL} 'BEGIN { split(v,a,"/"); if (a[2]) printf "%.0f\n", a[1] / a[2]; else print a[1] }')
@@ -30,7 +34,7 @@ if [ ! "${FPS}" ]; then
   exit
 fi
 
-OUTFILE=${DST}/${DST}.m3u8
+OUTFILE=${DST}/${DST_BASENAME}.m3u8
 
 # Map the output video streams
 VAR_STREAM_MAPPING="-var_stream_map v:0"
@@ -48,7 +52,7 @@ if [ "$(ffprobe -v error -select_streams s ${SRC} -show_entries stream=index)" ]
 
   # If the video has MPEG-TS segments, rename the video proper so the master playlist has the name we want
   if [ ${SEGMENT_TYPE} == "mpegts" ]; then
-    MASTER_PLAYLIST="-master_pl_name ${DST}.m3u8"
+    MASTER_PLAYLIST="-master_pl_name ${DST_BASENAME}.m3u8"
     OUTFILE=${DST}/video.m3u8
   fi
 fi
