@@ -103,3 +103,4 @@ Version 1.7.0 - 18/11/2026 - In theta_grab_timelapse_images.py, reboot the
                              option to force the re-analysis of the source
                              images. Added option to generate a timestamp as a
                              soft subtitle in all timelapse video formats.
+Version 1.7.1 - 06/12/2026 - Minor bugfixes
