@@ -115,7 +115,7 @@ theta_cameras_locations_file = "~/.ricoh_theta_location.json"
 event_timestamps_file = "~/.ricoh_theta_timelapse_grab_event_timestamps-{}.json"
 
 # Capture log filename pattern
-capture_log_filename_pattern = "./theta_timelapse_capture-" \
+capture_log_filename_pattern = "theta_timelapse_capture-" \
 				"{start_date_time:%Y%m%dT%H%M%S}.log"
 
 
@@ -480,71 +480,78 @@ def main():
   now = time()
   capture_log_start_tstamp = now
 
-  try:
+  fp = os.path.expanduser(event_timestamps_file.format(args.camera))
+  if os.path.isfile(fp):
 
-    with open(os.path.expanduser(event_timestamps_file.format(args.camera)),
-		"r") as f:
-      j = json.load(f)
+    try:
+      with open(fp, "r") as f:
+        j = json.load(f)
 
-    saved_capture_log_start_tstamp = j["capture_log_start_tstamp"]
-    saved_next_day_night_setup_tstamp = j["next_day_night_setup_tstamp"]
-    saved_next_state_check_tstamp = j["next_state_check_tstamp"]
-    saved_next_photo_tstamp = j["next_photo_tstamp"]
+      saved_capture_log_start_tstamp = j["capture_log_start_tstamp"]
+      saved_next_day_night_setup_tstamp = j["next_day_night_setup_tstamp"]
+      saved_next_state_check_tstamp = j["next_state_check_tstamp"]
+      saved_next_photo_tstamp = j["next_photo_tstamp"]
 
-    assert type(saved_capture_log_start_tstamp) in (int, float), \
+      assert type(saved_capture_log_start_tstamp) in (int, float), \
 		"Saved capture_log_start_tstamp should be an int or a float"
-    assert type(saved_next_day_night_setup_tstamp) in (int, float), \
+      assert type(saved_next_day_night_setup_tstamp) in (int, float), \
 		"Saved next_day_night_setup_tstamp should be an int or a float"
-    assert type(saved_next_state_check_tstamp) in (int, float), \
+      assert type(saved_next_state_check_tstamp) in (int, float), \
 		"Saved next_state_check_tstamp should be an int or a float"
-    assert type(saved_next_photo_tstamp) in (int, float), \
+      assert type(saved_next_photo_tstamp) in (int, float), \
 		"Saved next_photo_tstamp should be an int or a float"
 
-    use_saved_tstamps = True
+      use_saved_tstamps = True
 
-    if now - saved_next_day_night_setup_tstamp > 60 * 2:
-      log(WARN, "Saved next daytime / nighttime reconfiguration attempt "
+      if saved_next_day_night_setup_tstamp >= POSTPONED and \
+	saved_next_state_check_tstamp >= POSTPONED and \
+	saved_next_photo_tstamp >= POSTPONED:
+        log(WARN, "All saved events postponed or not scheduled")
+        use_saved_tstamps = False
+
+      if now - saved_next_day_night_setup_tstamp > 60 * 2:
+        log(WARN, "Saved next daytime / nighttime reconfiguration attempt "
 		"scheduled too far in the past")
-      use_saved_tstamps = False
+        use_saved_tstamps = False
 
-    if saved_next_day_night_setup_tstamp < POSTPONED and \
+      if saved_next_day_night_setup_tstamp < POSTPONED and \
 		saved_next_day_night_setup_tstamp - now > 12 * 60 * 60:
-      log(WARN, "Saved next daytime / nighttime reconfiguration attempt "
+        log(WARN, "Saved next daytime / nighttime reconfiguration attempt "
 		"scheduled too far in the future")
-      use_saved_tstamps = False
+        use_saved_tstamps = False
 
-    if now - saved_next_state_check_tstamp > check_camera_state_every * 2:
-      log(WARN, "Saved camera check scheduled too far in the past")
-      use_saved_tstamps = False
+      if now - saved_next_state_check_tstamp > check_camera_state_every * 2:
+        log(WARN, "Saved camera check scheduled too far in the past")
+        use_saved_tstamps = False
 
-    if saved_next_state_check_tstamp < POSTPONED and \
+      if saved_next_state_check_tstamp < POSTPONED and \
 		saved_next_state_check_tstamp - now > check_camera_state_every:
-      log(WARN, "Saved camera check scheduled too far in the future")
-      use_saved_tstamps = False
+        log(WARN, "Saved camera check scheduled too far in the future")
+        use_saved_tstamps = False
 
-    if now - saved_next_photo_tstamp > take_photo_every * 2:
-      log(WARN, "Saved next photo scheduled too far in the past")
-      use_saved_tstamps = False
+      if now - saved_next_photo_tstamp > take_photo_every * 2:
+        log(WARN, "Saved next photo scheduled too far in the past")
+        use_saved_tstamps = False
 
-    if saved_next_photo_tstamp  < POSTPONED and \
+      if saved_next_photo_tstamp < POSTPONED and \
 		saved_next_photo_tstamp - now > take_photo_every:
-      log(WARN, "Saved next photo scheduled too far in the future")
-      use_saved_tstamps = False
+        log(WARN, "Saved next photo scheduled too far in the future")
+        use_saved_tstamps = False
 
-    if use_saved_tstamps:
+      if use_saved_tstamps:
 
-      capture_log_start_tstamp = saved_capture_log_start_tstamp
-      next_day_night_setup_tstamp = saved_next_day_night_setup_tstamp
-      next_state_check_tstamp = saved_next_state_check_tstamp
-      next_photo_tstamp = saved_next_photo_tstamp
+        capture_log_start_tstamp = saved_capture_log_start_tstamp
+        next_day_night_setup_tstamp = saved_next_day_night_setup_tstamp
+        next_state_check_tstamp = saved_next_state_check_tstamp
+        next_photo_tstamp = saved_next_photo_tstamp
 
-      log(INFO, "Reusing saved event timestamps")
+        log(INFO, "Reusing saved event timestamps")
 
-    else:
-      log(WARN, "Not reusing saved event timestamps")
+      else:
+        log(WARN, "Not reusing saved event timestamps")
 
-  except Exception as e:
-    log(WARN, "Could not load event timestamps from {}: {}".
+    except Exception as e:
+      log(WARN, "Could not load event timestamps from {}: {}".
 		format(event_timestamps_file.format(args.camera), str(e)))
 
   tries = 0
@@ -558,6 +565,7 @@ def main():
 
     try:
       log_file_handles.append(open(os.path.expanduser(log_filename), "a"))
+      log(INFO, "Log file: {}".format(log_filename))
 
     except Exception as e:
       log(ERROR, "Cannot open log file {} for writing: {}".
